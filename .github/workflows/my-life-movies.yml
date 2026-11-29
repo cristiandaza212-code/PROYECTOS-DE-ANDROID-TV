@@ -37,11 +37,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install pyinstaller pillow
+      - run: python -m pip install pyinstaller pillow customtkinter==5.2.2
       - run: python -m py_compile My-Life-Movies/windows/main.py
-      - run: python -m PyInstaller --onefile --windowed --name My-Life-Movies My-Life-Movies/windows/main.py
+      - run: python -m PyInstaller --onedir --windowed --collect-data customtkinter --name My-Life-Movies My-Life-Movies/windows/main.py
       - uses: actions/upload-artifact@v4
         with:
-          name: My-Life-Movies-Windows-v0.4.0
-          path: dist/My-Life-Movies.exe
+          name: My-Life-Movies-Windows-v0.4.1
+          path: dist/My-Life-Movies/
           if-no-files-found: error

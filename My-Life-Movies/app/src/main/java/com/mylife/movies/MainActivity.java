@@ -39,14 +39,15 @@ public class MainActivity extends Activity {
         layout.setOrientation(LinearLayout.VERTICAL); layout.setPadding(dp(40),dp(24),dp(40),dp(24));
         scroll.addView(layout); setContentView(scroll);
         TextView heading = text("My Life Movies",32,0xffc4b5fd); heading.setTypeface(null,Typeface.BOLD); layout.addView(heading);
-        layout.addView(text("NETFLIX + DISCORD  /  V0.2.0",14,0xffaaaab9));
-        TextView intro = text("Autoriza el acceso multimedia, inicia la prueba y abre Netflix. Reproduce un título durante unos 30 segundos y vuelve aquí. La prueba normal dura 10 minutos y no envía datos. Discord es opcional; autoriza solo tu propia película y un canal privado.",17,0xffe8e8ef); intro.setPadding(0,dp(10),0,dp(12)); layout.addView(intro);
+        layout.addView(text("NETFLIX + DISCORD  /  V0.3.0",14,0xffaaaab9));
+        TextView intro = text("Inicia el seguimiento de tu propia película y abre Netflix. Al detectar un posible final, te pediremos el título al volver. No se publica nada sin tu confirmación.",17,0xffe8e8ef); intro.setPadding(0,dp(10),0,dp(12)); layout.addView(intro);
         button(layout,"1. Abrir ajustes de acceso a notificaciones",v -> {
             try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
             catch (RuntimeException ex) { Toast.makeText(this,"Tu TV no ofrece este ajuste. No se puede autorizar la prueba desde aquí.",Toast.LENGTH_LONG).show(); }
         });
         button(layout,"2. Iniciar prueba (10 min)",v -> {
             if (!MediaProbe.connected) { Toast.makeText(this,"Primero concede acceso y regresa a la app.",Toast.LENGTH_LONG).show(); return; }
+            if (prefs.getBoolean("pendingMovie",false)) { showPendingMovie(); return; }
             prefs.edit().clear().putBoolean("running",true).putLong("deadline",SystemClock.elapsedRealtime()+600000L).putString("status","Esperando Netflix...").apply(); render();
         });
         button(layout,"3. Abrir Netflix",v -> {
@@ -54,21 +55,22 @@ public class MainActivity extends Activity {
             if (i == null) i = getPackageManager().getLaunchIntentForPackage("com.netflix.ninja");
             if (i != null) startActivity(i); else Toast.makeText(this,"Abre Netflix desde el inicio del TV.",Toast.LENGTH_LONG).show();
         });
-        button(layout,"4. Detener prueba",v -> { prefs.edit().putBoolean("running",false).remove("autoTitle").remove("autoDuration").putString("status","Prueba detenida por el usuario").apply(); render(); });
+        button(layout,"4. Detener prueba",v -> { prefs.edit().putBoolean("running",false).remove("movieTracking").remove("autoTitle").remove("autoDuration").putString("status","Prueba detenida por el usuario").apply(); render(); });
         button(layout,"Borrar resultados",v -> { prefs.edit().clear().apply(); render(); });
         button(layout,"Discord: configurar webhook",v -> configureDiscord());
         button(layout,"Discord: enviar mensaje de prueba",v -> {
             new AlertDialog.Builder(this).setTitle("Enviar prueba a Discord").setMessage("Se enviará un mensaje de prueba sin información de películas al canal configurado.").setNegativeButton("Cancelar",null).setPositiveButton("Enviar",(d,w)->DiscordSender.send(this,"My Life Movies: conexión de prueba.")).show();
         });
-        button(layout,"Discord: autorizar envío automático del título detectado",v -> authorizeMovie());
+        button(layout,"Iniciar seguimiento de mi película (4 h)",v -> startMovieTracking());
+        button(layout,"Revisar película pendiente",v -> showPendingMovie());
         button(layout,"Discord: confirmar y registrar título manualmente",v -> manualMovie());
         button(layout,"Discord: desactivar y olvidar webhook",v -> {
-            prefs.edit().remove("autoTitle").remove("autoDuration").putBoolean("running",false).apply();
+            prefs.edit().clear().apply();
             DiscordSender.forget(this); render();
         });
         result = text("",18,0xffeeeeff); result.setPadding(dp(18),dp(16),dp(18),dp(16)); result.setBackground(shape(0xff23232e)); layout.addView(result); render();
     }
-    @Override protected void onResume() { super.onResume(); handler.removeCallbacks(update); handler.post(update); }
+    @Override protected void onResume() { super.onResume(); handler.removeCallbacks(update); handler.post(update); if (prefs.getBoolean("pendingMovie",false)) showPendingMovie(); }
     @Override protected void onPause() { handler.removeCallbacks(update); super.onPause(); }
     private void configureDiscord() {
         EditText input = new EditText(this);
@@ -81,15 +83,48 @@ public class MainActivity extends Activity {
             render();
         }).show();
     }
-    private void authorizeMovie() {
-        String title = prefs.getString("title","");
-        long duration = prefs.getLong("duration",-1);
-        if (!MediaProbe.connected || title.isEmpty() || duration<=0 || !DiscordSender.configured(this)) {
-            Toast.makeText(this,"Primero configura Discord y detecta título y duración de Netflix.",Toast.LENGTH_LONG).show(); return;
+    private boolean pendingDialogOpen;
+    private void startMovieTracking() {
+        if (prefs.getBoolean("pendingMovie",false)) { showPendingMovie(); return; }
+        if (!MediaProbe.connected) {
+            Toast.makeText(this,"Primero concede acceso multimedia.",Toast.LENGTH_LONG).show(); return;
         }
-        new AlertDialog.Builder(this).setTitle("Autorizar solo esta película").setMessage(title+"\n\nSi Netflix comunica que llegó al 98 % o más, se enviará el título a tu canal. Confirma que es tu propia reproducción y que el canal es privado. No se vigilarán otras películas después del envío.").setNegativeButton("Cancelar",null).setPositiveButton("Autorizar",(d,w)->{
-            prefs.edit().putString("autoTitle",title).putLong("autoDuration",duration).putBoolean("running",true).putLong("deadline",SystemClock.elapsedRealtime()+14400000L).putString("status","Envío automático autorizado para un título").apply(); render();
-        }).show();
+        new AlertDialog.Builder(this).setTitle("Seguir mi película")
+            .setMessage("Confirma que vas a ver tu propia película. Durante un máximo de cuatro horas, se buscará un posible final. No se enviará nada hasta que confirmes el título.")
+            .setNegativeButton("Cancelar",null).setPositiveButton("Iniciar",(d,w)->{
+                prefs.edit().clear().putBoolean("running",true).putBoolean("movieTracking",true)
+                    .putLong("deadline",SystemClock.elapsedRealtime()+14400000L).putString("status","Esperando reproducción de Netflix").apply(); render();
+            }).show();
+    }
+    private void showPendingMovie() {
+        if (pendingDialogOpen) return;
+        if (!prefs.getBoolean("pendingMovie",false)) {
+            Toast.makeText(this,"No hay película pendiente.",Toast.LENGTH_SHORT).show(); return;
+        }
+        EditText input=new EditText(this); input.setSingleLine(true);
+        input.setHint("Título de la película");
+        input.setText(prefs.getString("pendingTitle",""));
+        AlertDialog dialog=new AlertDialog.Builder(this)
+            .setTitle("¿Terminaste una película?")
+            .setMessage("Netflix cambió o terminó la reproducción. Última posición: "+time(prefs.getLong("pendingPosition",-1))+".\nConfirma que tú la terminaste y escribe su título. Si solo saliste o cambiaste de película, descártala.")
+            .setView(input).setCancelable(false)
+            .setNegativeButton("Descartar",(d,w)->clearPending())
+            .setNeutralButton("Más tarde",null)
+            .setPositiveButton("Confirmar y publicar",null).create();
+        pendingDialogOpen=true;
+        dialog.setOnDismissListener(d->{pendingDialogOpen=false;render();});
+        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String title=input.getText().toString().trim();
+            if(title.isEmpty()){input.setError("Escribe el título");return;}
+            if(!DiscordSender.configured(this)){Toast.makeText(this,"Configura Discord primero. Pulsa Más tarde.",Toast.LENGTH_LONG).show();return;}
+            clearPending();
+            DiscordSender.send(this,"Película vista en Netflix: "+title);
+            dialog.dismiss();
+        }));
+        dialog.show();
+    }
+    private void clearPending() {
+        prefs.edit().remove("pendingMovie").remove("pendingPosition").remove("pendingTitle").putString("status","Registro revisado").apply();
     }
     private void manualMovie() {
         if (!DiscordSender.configured(this)) { Toast.makeText(this,"Configura el webhook primero.",Toast.LENGTH_LONG).show(); return; }
@@ -104,7 +139,7 @@ public class MainActivity extends Activity {
     }
     private void render() {
         if (prefs.getBoolean("running",false) && SystemClock.elapsedRealtime()>prefs.getLong("deadline",0)) prefs.edit().putBoolean("running",false).remove("autoTitle").remove("autoDuration").putString("status","Prueba finalizada.").apply();
-        result.setText("Discord: " + (DiscordSender.configured(this)?"Configurado":"No configurado") + "\nEnvío autorizado: " + prefs.getString("autoTitle","Ninguno") + "\nÚltimo envío: " + DiscordSender.status(this) + "\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\nAcceso multimedia: " + (MediaProbe.connected?"Conectado":"No conectado") + "\nPrueba: " + (prefs.getBoolean("running",false)?"Activa":"Inactiva") + "\nMuestras: " + prefs.getInt("samples",0) + "\nNetflix detectado: " + (prefs.getBoolean("seen",false)?"Sí":"Aún no") + "\nÚltimo título disponible: " + prefs.getString("title","No disponible") + "\nÚltima duración disponible: " + time(prefs.getLong("duration",-1)) + "\nÚltima posición disponible: " + time(prefs.getLong("position",-1)) + "\nÚltimo estado disponible: " + prefs.getString("playback","No disponible") + "\n\n" + prefs.getString("status","Listo para iniciar") + "\nLos últimos datos pueden provenir de muestras distintas. No prueban que una película haya terminado.");
+        result.setText("Discord: " + (DiscordSender.configured(this)?"Configurado":"No configurado") + "\nPelícula pendiente: " + (prefs.getBoolean("pendingMovie",false)?"Sí":"No") + "\nÚltimo envío: " + DiscordSender.status(this) + "\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\nAcceso multimedia: " + (MediaProbe.connected?"Conectado":"No conectado") + "\nPrueba: " + (prefs.getBoolean("running",false)?"Activa":"Inactiva") + "\nMuestras: " + prefs.getInt("samples",0) + "\nNetflix detectado: " + (prefs.getBoolean("seen",false)?"Sí":"Aún no") + "\nÚltimo título disponible: " + prefs.getString("title","No disponible") + "\nÚltima duración disponible: " + time(prefs.getLong("duration",-1)) + "\nÚltima posición disponible: " + time(prefs.getLong("position",-1)) + "\nÚltimo estado disponible: " + prefs.getString("playback","No disponible") + "\n\n" + prefs.getString("status","Listo para iniciar") + "\nLos últimos datos pueden provenir de muestras distintas. No prueban que una película haya terminado.");
     }
     private String time(long ms) { if(ms<0) return "No disponible"; long s=ms/1000; return String.format(java.util.Locale.ROOT,"%d:%02d:%02d",s/3600,(s/60)%60,s%60); }
     private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }

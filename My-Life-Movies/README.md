@@ -1,12 +1,10 @@
-# My Life Movies v0.2.0
-Android TV 14. Diagnóstico Netflix y envío opcional a Discord.
+# My Life Movies v0.3.0
+Android TV 14. Registro de Netflix con confirmación en Discord.
 
-## Compilar
-Descarga My-Life-Movies-v0.2.0 desde Actions y extrae app-debug.apk. Los APK debug de ejecuciones diferentes pueden tener firmas distintas; si Android no permite actualizar, desinstala la versión anterior (se perderán sus datos locales) antes de instalar la nueva. Usa solo métodos autorizados de instalación.
+## Uso
+Configura un webhook de tu canal privado directamente en la app, sin compartirlo. Prueba la conexión. Concede acceso multimedia únicamente si tienes permiso para hacerlo; es un permiso amplio de Android. Inicia **Iniciar seguimiento de mi película (4 h)** antes de reproducir tu propia película. No se requiere título ni duración al inicio. Vuelve a la app cuando termines. Si hay un posible final pendiente, se abre un diálogo para introducir el título y confirmar la publicación, descartar o posponer. Si no aparece, puedes registrar manualmente tu película terminada. No se envía nada sin confirmación.
 
-## Privacidad y uso
-El acceso a notificaciones es un permiso amplio requerido por Android para consultar sesiones multimedia de otras apps. No se leen mensajes ni se capturan pantallas. No eludas restricciones del sistema. La prueba normal no envía datos, solo examina sesiones de Netflix.
+El seguimiento termina al detectar un candidato, al detenerlo o después de cuatro horas. No continúa con la siguiente película automáticamente. Con duración ausente, el sistema busca un reinicio de posición o una sesión detenida/ausente por 10 segundos tras observar reproducción suficiente (posición de al menos cinco minutos y un minuto de observación). Pausar no se considera finalizar. Cambiar de película, salir de Netflix o buscar hacia atrás puede producir un candidato incorrecto; algunas finalizaciones no se detectarán. No se lee contenido de notificaciones ni se capturan pantallas. Revoca el acceso cuando no lo uses.
 
-Crea un webhook en un canal privado de tu servidor Discord y pégalo únicamente en la configuración de la app. Nunca lo publiques en GitHub. El webhook se guarda en preferencias privadas de la aplicación, no se incluye en el APK ni en el repositorio. Puedes enviar un mensaje de prueba. No se envían menciones.
-
-Para el envío automático, detecta primero el título y duración, vuelve a la app, confirma que es tu propia película y autoriza ese título; vuelve a Netflix. Solo se intenta un envío al llegar al 98% del mismo título y duración durante un máximo de cuatro horas. El 98% es una aproximación, no prueba de finalización ni distingue necesariamente película de episodio; no se monitorea otro título automáticamente. Si no aparecen metadatos o el sistema interrumpe el servicio, usa el registro manual con confirmación. No se reintenta automáticamente un envío fallido. Puedes detener la prueba, borrar resultados o desactivar Discord y olvidar el webhook. Revoca el permiso desde Ajustes cuando no lo necesites.
+## APK
+Descarga My-Life-Movies-v0.3.0 desde Actions y extrae app-debug.apk. Si la firma debug cambió y Android rechaza la actualización, desinstala la anterior (perderás sus ajustes locales), instala la nueva y configura el webhook nuevamente.

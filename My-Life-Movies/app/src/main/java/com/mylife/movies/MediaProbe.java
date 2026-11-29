@@ -58,23 +58,46 @@ public class MediaProbe extends NotificationListenerService {
                     if (position >= 0) e.putLong("position",position);
                 }
                 e.apply();
-                String authorized = p.getString("autoTitle","");
-                if (!authorized.isEmpty() && md != null && state != null) {
-                    String current = md.getString(MediaMetadata.METADATA_KEY_TITLE);
-                    if (current == null || current.trim().isEmpty()) current = md.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
-                    long duration = md.getLong(MediaMetadata.METADATA_KEY_DURATION);
-                    long position = state.getPosition();
-                    if (authorized.equals(current) && duration > 0 && duration == p.getLong("autoDuration",-1) && position >= 0 && position >= duration * 0.98 && position <= duration + 1000L) {
-                        p.edit().remove("autoTitle").remove("autoDuration").putBoolean("running",false).remove("autoTitle").remove("autoDuration").putString("status","Final aproximado detectado; envío solicitado").apply();
-                        DiscordSender.send(this,"Netflix — final aproximado detectado: "+current);
-                    }
-                }
+                if (p.getBoolean("movieTracking",false)) observeMovie(p,md,state);
                 return;
             }
             e.putString("status","No hay sesión visible de Netflix en esta muestra").apply();
+            if (p.getBoolean("movieTracking",false)) observeMovie(p,null,null);
         } catch (RuntimeException ex) {
             p.edit().putString("status","No se pudo consultar la sesión: " + ex.getClass().getSimpleName()).apply();
         }
+    }
+    private void observeMovie(SharedPreferences p,MediaMetadata md,PlaybackState state) {
+        long position=state==null?-1:state.getPosition();
+        int code=state==null?PlaybackState.STATE_NONE:state.getState();
+        long previous=p.getLong("moviePosition",-1);
+        long high=p.getLong("movieHigh",-1);
+        boolean wasPlaying=p.getBoolean("movieWasPlaying",false);
+        long now=SystemClock.elapsedRealtime();
+        long quiet=p.getLong("movieQuietSince",0);
+        long started=p.getLong("movieStarted",0);
+        boolean playedEnough=wasPlaying && high>=300000L && started>0 && now-started>=60000L;
+        boolean knownEnd=playedEnough && md!=null && position>=0 && md.getLong(MediaMetadata.METADATA_KEY_DURATION)>0
+            && position>=md.getLong(MediaMetadata.METADATA_KEY_DURATION)*0.98;
+        boolean reset=playedEnough && previous>=300000L && position>=0 && position<=30000L;
+        boolean stopped=code==PlaybackState.STATE_STOPPED || code==PlaybackState.STATE_NONE;
+        if (knownEnd || reset || (playedEnough && stopped && quiet>0 && now-quiet>=10000L)) {
+            SharedPreferences.Editor e=p.edit().putBoolean("pendingMovie",true).putLong("pendingPosition",Math.max(high,position))
+                .putBoolean("running",false).remove("movieTracking").putString("status","Posible final detectado. Abre la app para confirmar.");
+            String title=p.getString("movieTitle","");
+            if(!title.isEmpty()) e.putString("pendingTitle",title);
+            e.apply();return;
+        }
+        SharedPreferences.Editor e=p.edit();
+        if(stopped && playedEnough){if(quiet==0)e.putLong("movieQuietSince",now);}
+        else e.remove("movieQuietSince");
+        if(position>=0)e.putLong("moviePosition",position);
+        if(code==PlaybackState.STATE_PLAYING && position>=0){
+            e.putBoolean("movieWasPlaying",true).putLong("movieHigh",Math.max(high,position));
+            if(started==0)e.putLong("movieStarted",now);
+            if(md!=null){String t=md.getString(MediaMetadata.METADATA_KEY_TITLE);if(t!=null&&!t.trim().isEmpty())e.putString("movieTitle",t);}
+        }
+        e.apply();
     }
     private String stateName(int state) {
         switch (state) {

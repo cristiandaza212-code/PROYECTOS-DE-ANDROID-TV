@@ -31,7 +31,11 @@ public class MediaProbe extends NotificationListenerService {
     @Override public void onDestroy() { connected = false; handler.removeCallbacks(poll); getSharedPreferences("probe", MODE_PRIVATE).edit().remove("autoTitle").remove("autoDuration").putBoolean("running",false).apply(); super.onDestroy(); }
     private void sample() {
         SharedPreferences p = getSharedPreferences("probe", MODE_PRIVATE);
-        if (!p.getBoolean("running", false)) return;
+        if (!p.getBoolean("running", false)) {
+            if(p.getBoolean("pcMode",false)&&p.getBoolean("pendingMovie",false)&&!p.getBoolean("pcDelivered",false)
+                && SystemClock.elapsedRealtime()<p.getLong("pcPendingUntil",0)) PcBridge.send(this,p,true);
+            return;
+        }
         if (SystemClock.elapsedRealtime() > p.getLong("deadline", 0)) {
             p.edit().putBoolean("running",false).remove("autoTitle").remove("autoDuration").putString("status","Prueba finalizada.").apply(); return;
         }
@@ -59,10 +63,12 @@ public class MediaProbe extends NotificationListenerService {
                 }
                 e.apply();
                 if (p.getBoolean("movieTracking",false)) observeMovie(p,md,state);
+                if(p.getBoolean("pcMode",false)) PcBridge.send(this,p,p.getBoolean("pendingMovie",false));
                 return;
             }
             e.putString("status","No hay sesión visible de Netflix en esta muestra").apply();
             if (p.getBoolean("movieTracking",false)) observeMovie(p,null,null);
+            if(p.getBoolean("pcMode",false)&&p.getBoolean("pendingMovie",false)) PcBridge.send(this,p,true);
         } catch (RuntimeException ex) {
             p.edit().putString("status","No se pudo consultar la sesión: " + ex.getClass().getSimpleName()).apply();
         }
@@ -86,7 +92,7 @@ public class MediaProbe extends NotificationListenerService {
                 .putBoolean("running",false).remove("movieTracking").putString("status","Posible final detectado. Abre la app para confirmar.");
             String title=p.getString("movieTitle","");
             if(!title.isEmpty()) e.putString("pendingTitle",title);
-            e.apply();return;
+            e.putLong("pcPendingUntil",now+60000L).apply();return;
         }
         SharedPreferences.Editor e=p.edit();
         if(stopped && playedEnough){if(quiet==0)e.putLong("movieQuietSince",now);}

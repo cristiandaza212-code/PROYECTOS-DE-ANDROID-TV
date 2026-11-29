@@ -27,13 +27,13 @@ public class MediaProbe extends NotificationListenerService {
         handler.removeCallbacks(poll);
         handler.post(poll);
     }
-    @Override public void onListenerDisconnected() { connected = false; handler.removeCallbacks(poll); }
-    @Override public void onDestroy() { connected = false; handler.removeCallbacks(poll); super.onDestroy(); }
+    @Override public void onListenerDisconnected() { connected = false; handler.removeCallbacks(poll); getSharedPreferences("probe", MODE_PRIVATE).edit().remove("autoTitle").remove("autoDuration").putBoolean("running",false).apply(); }
+    @Override public void onDestroy() { connected = false; handler.removeCallbacks(poll); getSharedPreferences("probe", MODE_PRIVATE).edit().remove("autoTitle").remove("autoDuration").putBoolean("running",false).apply(); super.onDestroy(); }
     private void sample() {
         SharedPreferences p = getSharedPreferences("probe", MODE_PRIVATE);
         if (!p.getBoolean("running", false)) return;
         if (SystemClock.elapsedRealtime() > p.getLong("deadline", 0)) {
-            p.edit().putBoolean("running",false).putString("status","Prueba finalizada.").apply(); return;
+            p.edit().putBoolean("running",false).remove("autoTitle").remove("autoDuration").putString("status","Prueba finalizada.").apply(); return;
         }
         try {
             MediaSessionManager m = getSystemService(MediaSessionManager.class);
@@ -65,7 +65,7 @@ public class MediaProbe extends NotificationListenerService {
                     long duration = md.getLong(MediaMetadata.METADATA_KEY_DURATION);
                     long position = state.getPosition();
                     if (authorized.equals(current) && duration > 0 && duration == p.getLong("autoDuration",-1) && position >= 0 && position >= duration * 0.98 && position <= duration + 1000L) {
-                        p.edit().remove("autoTitle").remove("autoDuration").putBoolean("running",false).putString("status","Final aproximado detectado; envío solicitado").apply();
+                        p.edit().remove("autoTitle").remove("autoDuration").putBoolean("running",false).remove("autoTitle").remove("autoDuration").putString("status","Final aproximado detectado; envío solicitado").apply();
                         DiscordSender.send(this,"Netflix — final aproximado detectado: "+current);
                     }
                 }

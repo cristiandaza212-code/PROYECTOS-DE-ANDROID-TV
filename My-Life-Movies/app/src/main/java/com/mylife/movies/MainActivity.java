@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
             if (i == null) i = getPackageManager().getLaunchIntentForPackage("com.netflix.ninja");
             if (i != null) startActivity(i); else Toast.makeText(this,"Abre Netflix desde el inicio del TV.",Toast.LENGTH_LONG).show();
         });
-        button(layout,"4. Detener prueba",v -> { prefs.edit().putBoolean("running",false).putString("status","Prueba detenida por el usuario").apply(); render(); });
+        button(layout,"4. Detener prueba",v -> { prefs.edit().putBoolean("running",false).remove("autoTitle").remove("autoDuration").putString("status","Prueba detenida por el usuario").apply(); render(); });
         button(layout,"Borrar resultados",v -> { prefs.edit().clear().apply(); render(); });
         button(layout,"Discord: configurar webhook",v -> configureDiscord());
         button(layout,"Discord: enviar mensaje de prueba",v -> {
@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         input.setHint("URL HTTPS del webhook");
         new AlertDialog.Builder(this).setTitle("Webhook de un canal privado").setMessage("Pega el webhook directamente aquí. No lo compartas ni lo publiques en GitHub. Se guarda solo en esta TV.").setView(input).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{
+            prefs.edit().remove("autoTitle").remove("autoDuration").apply();
             if (!DiscordSender.save(this,input.getText().toString().trim())) Toast.makeText(this,"URL de webhook no válida",Toast.LENGTH_LONG).show();
             render();
         }).show();
@@ -102,7 +103,7 @@ public class MainActivity extends Activity {
         }).show();
     }
     private void render() {
-        if (prefs.getBoolean("running",false) && SystemClock.elapsedRealtime()>prefs.getLong("deadline",0)) prefs.edit().putBoolean("running",false).putString("status","Prueba finalizada.").apply();
+        if (prefs.getBoolean("running",false) && SystemClock.elapsedRealtime()>prefs.getLong("deadline",0)) prefs.edit().putBoolean("running",false).remove("autoTitle").remove("autoDuration").putString("status","Prueba finalizada.").apply();
         result.setText("Discord: " + (DiscordSender.configured(this)?"Configurado":"No configurado") + "\nEnvío autorizado: " + prefs.getString("autoTitle","Ninguno") + "\nÚltimo envío: " + DiscordSender.status(this) + "\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\nAcceso multimedia: " + (MediaProbe.connected?"Conectado":"No conectado") + "\nPrueba: " + (prefs.getBoolean("running",false)?"Activa":"Inactiva") + "\nMuestras: " + prefs.getInt("samples",0) + "\nNetflix detectado: " + (prefs.getBoolean("seen",false)?"Sí":"Aún no") + "\nÚltimo título disponible: " + prefs.getString("title","No disponible") + "\nÚltima duración disponible: " + time(prefs.getLong("duration",-1)) + "\nÚltima posición disponible: " + time(prefs.getLong("position",-1)) + "\nÚltimo estado disponible: " + prefs.getString("playback","No disponible") + "\n\n" + prefs.getString("status","Listo para iniciar") + "\nLos últimos datos pueden provenir de muestras distintas. No prueban que una película haya terminado.");
     }
     private String time(long ms) { if(ms<0) return "No disponible"; long s=ms/1000; return String.format(java.util.Locale.ROOT,"%d:%02d:%02d",s/3600,(s/60)%60,s%60); }

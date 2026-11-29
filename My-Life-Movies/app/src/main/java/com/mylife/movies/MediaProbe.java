@@ -57,7 +57,19 @@ public class MediaProbe extends NotificationListenerService {
                     long position = state.getPosition();
                     if (position >= 0) e.putLong("position",position);
                 }
-                e.apply(); return;
+                e.apply();
+                String authorized = p.getString("autoTitle","");
+                if (!authorized.isEmpty() && md != null && state != null) {
+                    String current = md.getString(MediaMetadata.METADATA_KEY_TITLE);
+                    if (current == null || current.trim().isEmpty()) current = md.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+                    long duration = md.getLong(MediaMetadata.METADATA_KEY_DURATION);
+                    long position = state.getPosition();
+                    if (authorized.equals(current) && duration > 0 && duration == p.getLong("autoDuration",-1) && position >= 0 && position >= duration * 0.98 && position <= duration + 1000L) {
+                        p.edit().remove("autoTitle").remove("autoDuration").putBoolean("running",false).putString("status","Final aproximado detectado; envío solicitado").apply();
+                        DiscordSender.send(this,"Netflix — final aproximado detectado: "+current);
+                    }
+                }
+                return;
             }
             e.putString("status","No hay sesión visible de Netflix en esta muestra").apply();
         } catch (RuntimeException ex) {

@@ -1,10 +1,12 @@
-# My Life Movies v0.1.0
-Diagnóstico local para Android TV 14. No es todavía un bot ni garantiza que Netflix publique metadatos.
+# My Life Movies v0.2.0
+Android TV 14. Diagnóstico Netflix y envío opcional a Discord.
 
 ## Compilar
-En Actions ejecuta **Compilar My Life Movies** y descarga el artefacto My-Life-Movies-v0.1.0. Extrae el ZIP: contiene el APK debug firmado por Gradle. También se puede compilar dentro de esta carpeta con JDK 17, Android SDK 34 y Gradle 8.7: gradle :app:assembleDebug.
+Descarga My-Life-Movies-v0.2.0 desde Actions y extrae app-debug.apk. Los APK debug de ejecuciones diferentes pueden tener firmas distintas; si Android no permite actualizar, desinstala la versión anterior (se perderán sus datos locales) antes de instalar la nueva. Usa solo métodos autorizados de instalación.
 
-## Prueba
-Instala el APK en tu TV con un método de instalación autorizado, abre la aplicación y concede acceso a notificaciones solo si estás de acuerdo: es un permiso amplio que Android exige para consultar sesiones multimedia de otras apps. La app no lee contenido de notificaciones ni solicita acceso a Internet. Inicia la prueba, abre Netflix, reproduce durante unos 30 segundos, regresa al diagnóstico y detén la prueba. Puedes borrar los datos y revocar el permiso desde Ajustes. Si el TV no ofrece ese ajuste o restringe el permiso, no intentes eludirlo.
+## Privacidad y uso
+El acceso a notificaciones es un permiso amplio requerido por Android para consultar sesiones multimedia de otras apps. No se leen mensajes ni se capturan pantallas. No eludas restricciones del sistema. La prueba normal no envía datos, solo examina sesiones de Netflix.
 
-Se consulta exclusivamente el estado multimedia de Netflix cada 2.5 segundos durante una prueba de hasta diez minutos. Se conservan localmente los últimos datos disponibles, no necesariamente simultáneos. No se capturan pantallas, mensajes ni credenciales. La prueba no acredita que un título haya finalizado. Si no se muestra una sesión, no se puede confirmar la detección automática por esta vía. No se publica nada en Discord.
+Crea un webhook en un canal privado de tu servidor Discord y pégalo únicamente en la configuración de la app. Nunca lo publiques en GitHub. El webhook se guarda en preferencias privadas de la aplicación, no se incluye en el APK ni en el repositorio. Puedes enviar un mensaje de prueba. No se envían menciones.
+
+Para el envío automático, detecta primero el título y duración, vuelve a la app, confirma que es tu propia película y autoriza ese título; vuelve a Netflix. Solo se intenta un envío al llegar al 98% del mismo título y duración durante un máximo de cuatro horas. El 98% es una aproximación, no prueba de finalización ni distingue necesariamente película de episodio; no se monitorea otro título automáticamente. Si no aparecen metadatos o el sistema interrumpe el servicio, usa el registro manual con confirmación. No se reintenta automáticamente un envío fallido. Puedes detener la prueba, borrar resultados o desactivar Discord y olvidar el webhook. Revoca el permiso desde Ajustes cuando no lo necesites.

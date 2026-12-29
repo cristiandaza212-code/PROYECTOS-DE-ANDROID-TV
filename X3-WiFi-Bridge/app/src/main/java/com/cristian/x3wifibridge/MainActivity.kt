@@ -85,13 +85,13 @@ class MainActivity : Activity() {
         if (active && event.source and android.view.InputDevice.SOURCE_JOYSTICK == android.view.InputDevice.SOURCE_JOYSTICK &&
             event.action == MotionEvent.ACTION_MOVE) {
             val axes = JSONObject()
-            val device = event.device
-            for (axis in intArrayOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z,
-                MotionEvent.AXIS_RZ, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER,
-                MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y)) {
-                axes.put(axis.toString(), event.getAxisValue(axis))
-            }
-            send(JSONObject().put("type", "axes").put("values", axes))
+                .put("x", event.getAxisValue(MotionEvent.AXIS_X))
+                .put("y", event.getAxisValue(MotionEvent.AXIS_Y))
+                .put("rx", event.getAxisValue(MotionEvent.AXIS_Z))
+                .put("ry", event.getAxisValue(MotionEvent.AXIS_RZ))
+                .put("lt", event.getAxisValue(MotionEvent.AXIS_LTRIGGER))
+                .put("rt", event.getAxisValue(MotionEvent.AXIS_RTRIGGER))
+            send(JSONObject().put("type", "axes").put("axes", axes))
             return true
         }
         return super.dispatchGenericMotionEvent(event)
